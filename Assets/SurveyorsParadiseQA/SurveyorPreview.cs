@@ -345,9 +345,13 @@ namespace SurveyorsParadiseQA
             Color32[] large = Capture("07-large-coordinates");
             yield return new WaitForSecondsRealtime(1.1f);
             Color32[] largeAgain = Capture("08-large-coordinates-later");
-            int firstTwoRows = CompareArea(large, largeAgain, 5, 5, 680, 46);
+            // The 1440 x 810 desktop fixture renders the 8 x 12 source cells at 2x.
+            const int hudTop = 9;
+            const int hudRowHeight = 24;
+            int firstTwoRows = CompareArea(large, largeAgain, 0, hudTop, CaptureWidth, hudTop + 2 * hudRowHeight);
             Require(firstTwoRows == 0, "Stationary XYZ/Grid changed at large world coordinates.");
-            Require(CompareArea(large, largeAgain, 5, 135, 360, 154) > 0,
+            int clockTop = hudTop + 7 * hudRowHeight;
+            Require(CompareArea(large, largeAgain, 0, clockTop, CaptureWidth, clockTop + hudRowHeight) > 0,
                 "Session clock did not progress while stationary.");
 
             animator.Rebind();

@@ -119,9 +119,11 @@ Shader "Surveyors Paradise/First Person HUD"
                         }
                         else
                         {
-                            float pixels = min(round(1.55 * scale * _HudScale),
-                                floor(dimensions.x * 0.86 / (12 * SP_HUD_COLUMNS)));
-                            float2 size = float2(12 * SP_HUD_COLUMNS, 18 * SP_HUD_ROWS) * max(1, pixels);
+                            // The default cell is 16 x 24. Scale the source texels by whole screen pixels.
+                            float2 nativeSize = SP_BITMAP_CELL * float2(SP_HUD_COLUMNS, SP_HUD_ROWS);
+                            float pixels = min(round(2 * max(1, scale) * _HudScale),
+                                floor(dimensions.x * 0.86 / nativeSize.x));
+                            float2 size = nativeSize * max(1, pixels);
                             float2 padding = float2(14, 12) * scale;
                             float2 farCorner = max(0, dimensions - size - padding);
                             float2 corner = lerp(min(padding, farCorner), farCorner,
