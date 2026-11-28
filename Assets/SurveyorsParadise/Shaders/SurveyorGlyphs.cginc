@@ -15,17 +15,77 @@ static const int SP_LOCAL_GLYPH = 256;
 static const float SP_RAD_TO_DEG = 57.295779513;
 static const float2 SP_BITMAP_CELL = float2(SP_BITMAP_WIDTH, SP_BITMAP_HEIGHT);
 
-int LocalizedGlyph(int row, int column)
+struct GlyphSample
 {
-    if (column < 0 || column >= SP_LOCAL_COLUMNS) return 32;
-    return SP_LOCAL_GLYPH + row * SP_LOCAL_COLUMNS + column;
+    int code;
+    float2 pixel;
+};
+
+GlyphSample MakeGlyph(int code, float2 pixel)
+{
+    GlyphSample result;
+    result.code = code;
+    result.pixel = pixel;
+    return result;
 }
 
-int GlyphFromLabel(uint4 label, int column)
+GlyphSample EmptyGlyph()
 {
-    uint slot = (uint)clamp(column, 0, 15);
-    uint word = slot < 4u ? label.x : (slot < 8u ? label.y : (slot < 12u ? label.z : label.w));
-    return column == (int)slot ? (int)((word >> ((slot & 3u) * 8u)) & 255u) : 32;
+    return MakeGlyph(32, 0);
+}
+
+GlyphSample LocalizedGlyph(int row, float2 pixel)
+{
+    return MakeGlyph(SP_LOCAL_GLYPH + row, pixel);
+}
+
+int LocalizedWidth(int row)
+{
+    // The baker stores the run's advance in the red channel of this texel.
+    const int width = SP_LOCAL_COLUMNS * SP_BITMAP_WIDTH;
+    float2 uv = float2((width - 0.5) / width, 1 - (row + 0.5 / SP_BITMAP_HEIGHT) / SP_LOCAL_ROWS);
+    return (int)round(tex2Dlod(_LocaleLabels, float4(uv, 0, 0)).r * 255);
+}
+
+int GlyphAdvance(int glyph)
+{
+    uint index = (uint)clamp(glyph - 32, 0, SP_SQUARED - 32);
+    return (SP_GLYPH_ADVANCES[index >> 2] >> ((index & 3u) * 8u)) & 255u;
+}
+
+int PackedGlyph(uint4 text, int character)
+{
+    uint word = text[character >> 2];
+    return (word >> ((character & 3) * 8)) & 255u;
+}
+
+int RunWidth(uint4 text, int length)
+{
+    int width = 0;
+    [loop]
+    for (int character = 0; character < length; character++)
+        width += GlyphAdvance(PackedGlyph(text, character));
+    return width;
+}
+
+GlyphSample RunGlyph(uint4 text, int length, float2 pixel)
+{
+    if (pixel.x < 0) return EmptyGlyph();
+    [loop]
+    for (int character = 0; character < length; character++)
+    {
+        int glyph = PackedGlyph(text, character);
+        int advance = GlyphAdvance(glyph);
+        if (pixel.x < advance) return MakeGlyph(glyph, pixel);
+        pixel.x -= advance;
+    }
+    return EmptyGlyph();
+}
+
+GlyphSample CenteredRunGlyph(uint4 text, int length, float width, float2 pixel)
+{
+    pixel.x -= floor((width - RunWidth(text, length)) * 0.5);
+    return RunGlyph(text, length, pixel);
 }
 
 uint PowerOfTen(int exponent)
@@ -37,65 +97,102 @@ uint PowerOfTen(int exponent)
     return powers[clamp(exponent, 0, 9)];
 }
 
-int NumberGlyph(float value, int column, int width, int decimals, bool signedValue)
+struct ReadoutNumber
 {
-    if (column < 0 || column >= width) return 32;
+    uint whole;
+    uint fraction;
+    int digits;
+    int decimals;
+    int sign;
+};
 
+ReadoutNumber FormatNumber(float value, int decimals, bool signedValue, int minDigits = 1)
+{
+    ReadoutNumber number;
     float magnitude = min(abs(value), 99999992.0);
-    uint whole = (uint)floor(magnitude);
+    number.whole = (uint)floor(magnitude);
     uint scale = PowerOfTen(decimals);
-    uint fraction = (uint)floor(frac(magnitude) * scale + 0.5);
-    if (fraction >= scale)
+    number.fraction = (uint)floor(frac(magnitude) * scale + 0.5);
+    if (number.fraction >= scale)
     {
-        whole++;
-        fraction = 0u;
+        number.whole++;
+        number.fraction = 0u;
     }
-
-    int right = width - 1 - column;
-    if (right < decimals) return 48 + (fraction / PowerOfTen(right)) % 10u;
-    if (decimals > 0 && right == decimals) return 46;
-    int place = right - decimals - (decimals > 0 ? 1 : 0);
-    uint divisor = PowerOfTen(place);
-    if (place == 0 || whole >= divisor) return 48 + (whole / divisor) % 10u;
-    if (place == 1 || whole >= divisor / 10u)
-    {
-        if (value < 0 && (whole != 0u || fraction != 0u)) return 45;
-        if (signedValue) return 43;
-    }
-    return 32;
+    int digits = 1;
+    [unroll]
+    for (int place = 1; place <= 7; place++)
+        digits += number.whole >= PowerOfTen(place) ? 1 : 0;
+    number.digits = max(digits, minDigits);
+    number.decimals = decimals;
+    bool negative = value < 0 && (number.whole != 0u || number.fraction != 0u);
+    number.sign = negative ? 45 : (signedValue ? 43 : 0);
+    return number;
 }
 
-float GlyphInk(int glyph, float2 cellUv)
+int NumberWidth(ReadoutNumber number)
 {
-    if (glyph >= SP_LOCAL_GLYPH)
+    int width = (number.digits + number.decimals) * SP_DIGIT_ADVANCE;
+    if (number.sign != 0) width += GlyphAdvance(number.sign);
+    if (number.decimals > 0) width += GlyphAdvance(46);
+    return width;
+}
+
+GlyphSample NumberGlyph(ReadoutNumber number, float2 pixel)
+{
+    if (pixel.x < 0) return EmptyGlyph();
+    if (number.sign != 0)
     {
-        // One row stores the whole translated label. Sample across cell boundaries so CJK characters
-        // can use their natural width while the numeric columns keep their original positions.
-        if (cellUv.y < 0 || cellUv.y >= 1) return 0;
-        int cell = glyph - SP_LOCAL_GLYPH;
-        int row = cell / SP_LOCAL_COLUMNS;
-        int column = cell - row * SP_LOCAL_COLUMNS;
-        float2 uv = (float2(column, row) + cellUv) / float2(SP_LOCAL_COLUMNS, SP_LOCAL_ROWS);
+        int signWidth = GlyphAdvance(number.sign);
+        if (pixel.x < signWidth) return MakeGlyph(number.sign, pixel);
+        pixel.x -= signWidth;
+    }
+    int wholeWidth = number.digits * SP_DIGIT_ADVANCE;
+    if (pixel.x < wholeWidth)
+    {
+        int digit = (int)pixel.x / SP_DIGIT_ADVANCE;
+        pixel.x -= digit * SP_DIGIT_ADVANCE;
+        return MakeGlyph(48 + (number.whole / PowerOfTen(number.digits - 1 - digit)) % 10u, pixel);
+    }
+    if (number.decimals == 0) return EmptyGlyph();
+    pixel.x -= wholeWidth;
+    int decimalWidth = GlyphAdvance(46);
+    if (pixel.x < decimalWidth) return MakeGlyph(46, pixel);
+    pixel.x -= decimalWidth;
+    int fractionalDigit = (int)pixel.x / SP_DIGIT_ADVANCE;
+    if (fractionalDigit >= number.decimals) return EmptyGlyph();
+    pixel.x -= fractionalDigit * SP_DIGIT_ADVANCE;
+    return MakeGlyph(48 + (number.fraction / PowerOfTen(number.decimals - 1 - fractionalDigit)) % 10u, pixel);
+}
+
+GlyphSample RightAlignedNumber(float value, int decimals, bool signedValue, float right, float2 pixel)
+{
+    ReadoutNumber number = FormatNumber(value, decimals, signedValue);
+    pixel.x -= right - NumberWidth(number);
+    return NumberGlyph(number, pixel);
+}
+
+float GlyphInk(GlyphSample glyph, float2 offset = 0)
+{
+    float2 pixel = glyph.pixel + offset;
+    if (glyph.code <= 32 || any(pixel < 0) || pixel.y >= SP_BITMAP_HEIGHT) return 0;
+    if (glyph.code >= SP_LOCAL_GLYPH)
+    {
+        if (pixel.x >= SP_LOCAL_COLUMNS * SP_BITMAP_WIDTH) return 0;
+        float2 uv = (float2(0, (glyph.code - SP_LOCAL_GLYPH) * SP_BITMAP_HEIGHT) + floor(pixel) + 0.5) /
+            float2(SP_LOCAL_COLUMNS * SP_BITMAP_WIDTH, SP_LOCAL_ROWS * SP_BITMAP_HEIGHT);
         return tex2Dlod(_LocaleLabels, float4(uv.x, 1 - uv.y, 0, 0)).a;
     }
-    if (glyph <= 32 || any(cellUv < 0) || any(cellUv >= 1)) return 0;
-    uint index = (uint)glyph - 32u;
-    float2 tile = float2(index & 15u, index >> 4);
-    float2 pixel = floor(cellUv * SP_BITMAP_CELL) + 0.5;
-    float2 uv = (tile + pixel / SP_BITMAP_CELL) / float2(16, 8);
+    if (pixel.x >= GlyphAdvance(glyph.code)) return 0;
+    uint tile = (uint)(glyph.code - 32);
+    float2 tileSize = float2(SP_LATIN_TILE_WIDTH, SP_BITMAP_HEIGHT);
+    float2 uv = (float2(tile & 15u, tile >> 4) + (floor(pixel) + 0.5) / tileSize) / float2(16, 8);
     return tex2Dlod(_Atlas, float4(uv.x, 1 - uv.y, 0, 0)).a;
 }
 
-float4 PixelType(int glyph, float2 uv, float3 color)
+float4 PixelType(GlyphSample glyph, float3 color)
 {
-    float ink = GlyphInk(glyph, uv);
-    float shadow = GlyphInk(glyph, uv - 1.0 / SP_BITMAP_CELL) * 0.84;
-    if (glyph >= SP_LOCAL_GLYPH)
-    {
-        float visibleShadow = shadow * (1 - ink);
-        float alpha = ink + visibleShadow;
-        return float4((color * ink + float3(0.018, 0.025, 0.036) * visibleShadow) / max(alpha, 0.001), alpha);
-    }
+    float ink = GlyphInk(glyph);
+    float shadow = GlyphInk(glyph, float2(-1, -1)) * 0.84;
     return ink > 0.5 ? float4(color, 1) : float4(0.018, 0.025, 0.036, shadow);
 }
 
@@ -105,27 +202,30 @@ float SurveyorYaw(float3 forward)
     return frac(atan2(forward.x, forward.z) / 6.283185307 + 1.0) * 360.0;
 }
 
-int CompassGlyph(float yaw, int column)
+GlyphSample CompassGlyph(float yaw, float2 pixel)
 {
-    static const uint compass[8] =
-    {
-        0x204E, 0x454E, 0x2045, 0x4553, 0x2053, 0x5753, 0x2057, 0x574E
-    };
-    return (compass[(uint)floor((yaw + 22.5) / 45.0) % 8u] >> (8 * column)) & 255u;
+    static const uint directions[8] = { 0x204E, 0x454E, 0x2045, 0x4553, 0x2053, 0x5753, 0x2057, 0x574E };
+    uint word = directions[(uint)floor((yaw + 22.5) / 45.0) % 8u];
+    return RunGlyph(uint4(word, 0, 0, 0), 2, pixel);
 }
 
-int ClockGlyph(float time, int column)
+GlyphSample ClockGlyph(float time, float2 pixel)
 {
     uint seconds = (uint)max(time, 0.0);
-    uint hours = seconds / 3600u;
-    int hourColumns = hours < 100u ? 2 : (hours < 1000u ? 3 : 4);
-    if (column < 0 || column > hourColumns + 5) return 32;
-    if (column < hourColumns)
-        return 48 + (hours / PowerOfTen(hourColumns - 1 - column)) % 10u;
-    column -= hourColumns;
-    if (column == 0 || column == 3) return 58;
-    uint part = column < 3 ? (seconds / 60u) % 60u : seconds % 60u;
-    return 48 + (column == 1 || column == 4 ? part / 10u : part % 10u);
+    ReadoutNumber hours = FormatNumber((float)(seconds / 3600u), 0, false, 2);
+    int width = NumberWidth(hours);
+    if (pixel.x < width) return NumberGlyph(hours, pixel);
+    pixel.x -= width;
+    int colon = GlyphAdvance(58);
+    if (pixel.x < colon) return MakeGlyph(58, pixel);
+    pixel.x -= colon;
+    int minuteWidth = 2 * SP_DIGIT_ADVANCE;
+    if (pixel.x < minuteWidth)
+        return NumberGlyph(FormatNumber((float)((seconds / 60u) % 60u), 0, false, 2), pixel);
+    pixel.x -= minuteWidth;
+    if (pixel.x < colon) return MakeGlyph(58, pixel);
+    pixel.x -= colon;
+    return NumberGlyph(FormatNumber((float)(seconds % 60u), 0, false, 2), pixel);
 }
 
 #endif

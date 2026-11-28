@@ -1,6 +1,6 @@
 
 
-Fusion Pixel Font 12 px monospaced glyph atlas
+Fusion Pixel Font 12 px proportional glyph atlas
 Source: https://github.com/TakWolf/fusion-pixel-font/releases/tag/2026.11.10
 
 Fusion Pixel Font

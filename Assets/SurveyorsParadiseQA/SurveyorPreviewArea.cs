@@ -60,7 +60,8 @@ namespace SurveyorsParadiseQA
             yield return null;
             foreach (object step in AreaButton("Close", null, capture)) yield return step;
             Color[] cells = AreaPixels(state);
-            Require(cells[1].b == 0 && Mathf.Abs(cells[1].r - 48) < 0.001f && Mathf.Abs(cells[1].g - 28) < 0.001f &&
+            Require(cells[1].b == 0 && Mathf.Abs(cells[1].r - 48) < 0.001f && Mathf.Abs(cells[1].a - 48) < 0.001f &&
+                Mathf.Abs(cells[1].g - 28) < 0.001f &&
                 cells[2].a == 2, $"Rectangle GPU result {cells[1]}, triangles {cells[2].a}.");
             Require(overlay.bones.Skip(1).All(x => x.GetComponent<VRCPositionConstraint>().FreezeToWorld),
                 "Area changed the A/B points.");
@@ -164,22 +165,25 @@ namespace SurveyorsParadiseQA
                 return new Vector3(Mathf.Sin(angle) * 5, 0, 10 + Mathf.Cos(angle) * 5);
             }).ToArray();
             float octagramArea = 200 * Mathf.Cos(3 * Mathf.PI / 8) * Mathf.Sin(Mathf.PI / 8) / Mathf.Cos(Mathf.PI / 4);
-            var cases = new (string Name, Vector3[] Points, float Area, int Regions, int Error, string CaptureName)[]
+            var cases = new (string Name, Vector3[] Points, float ProjectedArea, float SurfaceArea, int Regions, int Error, string CaptureName)[]
             {
-                ("bow tie", new[] { rectangle[0], rectangle[2], rectangle[1], rectangle[3] }, 24, 2, 0, "20-area-crossing"),
-                ("pentagram", star, starArea, 6, 0, "23-area-pentagram"),
-                ("reversed pentagram", star.Reverse().ToArray(), starArea, 6, 0, null),
-                ("octagram", octagram, octagramArea, 17, 0, null),
+                ("sloped rectangle", new[] { rectangle[0], rectangle[1], rectangle[2] + Vector3.up * 8,
+                    rectangle[3] + Vector3.up * 8 }, 48, 80, 1, 0, "24-area-slope"),
+                ("bow tie", new[] { rectangle[0], rectangle[2], rectangle[1], rectangle[3] }, 24, 24, 2, 0, "20-area-crossing"),
+                ("pentagram", star, starArea, starArea, 6, 0, "23-area-pentagram"),
+                ("reversed pentagram", star.Reverse().ToArray(), starArea, starArea, 6, 0, null),
+                ("octagram", octagram, octagramArea, octagramArea, 17, 0, null),
                 ("elevated crossing", new[] { rectangle[0], rectangle[2] + Vector3.up * 2, rectangle[1],
-                    rectangle[3] + Vector3.up * 4 }, 24, 2, 0, null),
+                    rectangle[3] + Vector3.up * 4 }, 24, (29 + Mathf.Sqrt(649)) * 0.5f, 2, 0, null),
                 ("T-junction", new[] { rectangle[0], rectangle[1], rectangle[2], new Vector3(0, 0, 6), rectangle[3] },
-                    24, 2, 0, null),
+                    24, 24, 2, 0, null),
                 ("nested point contact", new[] { new Vector3(-2, 0, 10), new Vector3(4, 0, 10), new Vector3(4, 0, 15),
                     new Vector3(-4, 0, 15), new Vector3(-4, 0, 6), new Vector3(0, 0, 10), new Vector3(-2, 0, 12) },
-                    48, 2, 0, null),
-                ("duplicate", new[] { rectangle[0], rectangle[1], rectangle[0], rectangle[2] }, 0, 0, 2, null),
-                ("overlap", new[] { rectangle[0], rectangle[1], new Vector3(0, 0, 6), rectangle[3] }, 0, 0, 3, null),
-                ("reversed rectangle", rectangle.Reverse().ToArray(), 48, 1, 0, null)
+                    48, 48, 2, 0, null),
+                ("duplicate", new[] { rectangle[0], rectangle[1], rectangle[0], rectangle[2] }, 0, 0, 0, 2, null),
+                ("overlap", new[] { rectangle[0], rectangle[1], new Vector3(0, 0, 6), rectangle[3] }, 0, 0, 0, 3, null),
+                ("vertical triangle", new[] { rectangle[0], new Vector3(0, 8, 6), rectangle[1] }, 0, 0, 0, 4, null),
+                ("reversed rectangle", rectangle.Reverse().ToArray(), 48, 48, 1, 0, null)
             };
             foreach (var polygon in cases)
             {
@@ -191,9 +195,10 @@ namespace SurveyorsParadiseQA
                 }
                 foreach (object step in AreaButton("Close", null, capture)) yield return step;
                 cells = AreaPixels(state);
-                Require(cells[1].b == polygon.Error && Mathf.Abs(cells[1].r - polygon.Area) < 0.001f && cells[4].r == polygon.Regions,
-                    $"{polygon.Name}: got area {cells[1].r}, error {cells[1].b}, regions {cells[4].r}. " +
-                    $"Expected {polygon.Area}, {polygon.Error}, {polygon.Regions}.");
+                Require(cells[1].b == polygon.Error && cells[4].r == polygon.Regions &&
+                    Mathf.Abs(cells[1].r - polygon.ProjectedArea) < 0.001f && Mathf.Abs(cells[1].a - polygon.SurfaceArea) < 0.001f,
+                    $"{polygon.Name}: got projected area {cells[1].r}, 3D area {cells[1].a}, error {cells[1].b}, regions {cells[4].r}. " +
+                    $"Expected {polygon.ProjectedArea}, {polygon.SurfaceArea}, {polygon.Error}, {polygon.Regions}.");
                 if (polygon.Error == 3)
                     Require(cells[3].r == 1 && cells[3].g == 2 && cells[2].a == 0, "Overlapping edges were not identified.");
                 if (polygon.Name == "bow tie")
@@ -214,7 +219,10 @@ namespace SurveyorsParadiseQA
                 if (polygon.CaptureName != null)
                 {
                     Color marker = cells[2];
-                    view.transform.LookAt(polygon.Points[0] + new Vector3(marker.r, marker.g + 0.24f, marker.b));
+                    Vector3 center = polygon.Points[0] + new Vector3(marker.r, marker.g, marker.b);
+                    // Keep the avatar proxy in the detached test camera's frustum, including on steep slopes.
+                    target.transform.position = center;
+                    view.transform.LookAt(center + Vector3.up * 0.24f);
                     SetAreaView(view.transform.position, view.transform.rotation);
                     capture.Render();
                     deadline = Time.realtimeSinceStartup + 1.5f;
@@ -224,8 +232,10 @@ namespace SurveyorsParadiseQA
                         focused = AreaPixels(state)[0];
                     }
                     while (Time.realtimeSinceStartup < deadline && (focused.r != 17 || focused.g < 0.99f));
-                    Require(focused.r == 17 && focused.g >= 0.99f, $"{polygon.Name}: total area label did not open.");
-                    Capture(polygon.CaptureName);
+                    Require(focused.r == 17 && focused.g >= 0.99f, $"{polygon.Name}: area label did not open.");
+                    var frame = Capture(polygon.CaptureName);
+                    Require(frame.Count(p => (int)p.b > p.r + 17 && (int)p.r > p.g + 20) > 3000,
+                        $"{polygon.Name}: fill missing from the acceptance frame.");
                     SetAreaView(view.transform.position, Quaternion.Euler(0, 180, 0));
                 }
                 foreach (object step in AreaButton("Clear", null, capture)) yield return step;

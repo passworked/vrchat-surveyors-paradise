@@ -94,6 +94,7 @@ namespace SurveyorsParadiseQA
             if (importer == null) throw new FileNotFoundException("Missing localized readout atlas.", path);
             importer.npotScale = TextureImporterNPOTScale.None;
             importer.filterMode = FilterMode.Point;
+            importer.alphaIsTransparency = false;
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.mipmapEnabled = false;
             importer.sRGBTexture = false;

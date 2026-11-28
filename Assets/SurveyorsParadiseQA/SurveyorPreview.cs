@@ -30,7 +30,7 @@ namespace SurveyorsParadiseQA
         private bool running;
         private SurveyorLocaleCatalog.Locale locale;
         private static readonly string[] Controls = { "HUD", "A", "B" };
-        private static readonly string[] LocaleCaptures = { "02-desktop", "16-stakeout-first-person", "23-area-pentagram" };
+        private static readonly string[] LocaleCaptures = { "02-desktop", "16-stakeout-first-person", "23-area-pentagram", "24-area-slope" };
 
         private void Start()
         {
@@ -345,9 +345,9 @@ namespace SurveyorsParadiseQA
             Color32[] large = Capture("07-large-coordinates");
             yield return new WaitForSecondsRealtime(1.1f);
             Color32[] largeAgain = Capture("08-large-coordinates-later");
-            // The 1440 x 810 desktop fixture renders the 8 x 12 source cells at 2x.
+            // The 1440 x 810 desktop fixture renders the 16 px font line height at 2x.
             const int hudTop = 9;
-            const int hudRowHeight = 24;
+            const int hudRowHeight = 32;
             int firstTwoRows = CompareArea(large, largeAgain, 0, hudTop, CaptureWidth, hudTop + 2 * hudRowHeight);
             Require(firstTwoRows == 0, "Stationary XYZ/Grid changed at large world coordinates.");
             int clockTop = hudTop + 7 * hudRowHeight;
@@ -443,7 +443,7 @@ namespace SurveyorsParadiseQA
             foreach (var material in new[] { hud.sharedMaterial, overlay.sharedMaterial, area.sharedMaterial })
             {
                 var atlas = material.GetTexture("_Atlas");
-                Require(atlas != null && atlas.name == "FusionPixel-12px-Atlas" && atlas.width == 128 && atlas.height == 96 &&
+                Require(atlas != null && atlas.name == "FusionPixel-12px-Proportional-Atlas" && atlas.width == 192 && atlas.height == 128 &&
                     atlas.filterMode == FilterMode.Point, "Wrong Fusion Pixel glyph atlas on " + material.name);
             }
             if (locale != null)
@@ -456,7 +456,7 @@ namespace SurveyorsParadiseQA
                     if (localized)
                     {
                         var atlas = material.GetTexture("_LocaleLabels");
-                        Require(atlas != null && atlas.name == locale.tag + "-Readouts" && atlas.width == 144 && atlas.height == 384 &&
+                        Require(atlas != null && atlas.name == locale.tag + "-Readouts" && atlas.width == 144 && atlas.height == 512 &&
                             atlas.filterMode == FilterMode.Point,
                             "Wrong readout atlas on " + material.name);
                     }

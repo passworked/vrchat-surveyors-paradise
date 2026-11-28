@@ -11,7 +11,8 @@ struct AreaSubdivision
     int segmentCount;
     int regionCount;
     int2 overlap;
-    float totalArea;
+    float projectedArea;
+    float surfaceArea;
     float perimeter;
     float largestTriangle;
     float3 labelOffset;
@@ -232,11 +233,15 @@ bool AreaFillRegion(inout AreaSubdivision shape, float3 vertices[AREA_MAX_VERTIC
         {
             if (shape.triangleCount >= AREA_MAX_TRIANGLES) return false;
             triangles[shape.triangleCount++] = int4(corners, shape.regionCount);
+            float3 a = vertices[corners.x];
+            float3 b = vertices[corners.y];
+            float3 c = vertices[corners.z];
+            shape.surfaceArea += 0.5 * length(cross(b - a, c - a));
             filled += triangleTurn;
             if (triangleTurn > shape.largestTriangle + max(triangleTurn, shape.largestTriangle) * 0.0001)
             {
                 shape.largestTriangle = triangleTurn;
-                shape.labelOffset = AreaCentroid(vertices[corners.x], vertices[corners.y], vertices[corners.z]);
+                shape.labelOffset = AreaCentroid(a, b, c);
             }
         }
         else
@@ -327,7 +332,7 @@ int AreaBuildSubdivision(float3 points[AREA_POINT_CAPACITY], int count, out Area
         if (edge != start) return 4;
         if (length < 3 || twiceArea <= AreaTurnTolerance) continue;
         shape.regionCount++;
-        shape.totalArea += 0.5 * twiceArea;
+        shape.projectedArea += 0.5 * twiceArea;
         if (!AreaFillRegion(shape, vertices, triangles, ring, length, twiceArea)) return 4;
     }
     return shape.regionCount > 0 && shape.triangleCount > 0 ? 0 : 4;

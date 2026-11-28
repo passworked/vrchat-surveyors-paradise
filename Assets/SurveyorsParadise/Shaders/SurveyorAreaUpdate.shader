@@ -42,7 +42,7 @@ Shader "Surveyors Paradise/Area Update"
                     float3 direction = normalize(toTitle);
                     bool title = dot(direction, forward) >= retainCosine;
                     // Keep the open card readable without reserving space above or far below it.
-                    float cardDepth = AreaLabelRows(owner, regions) == 4 ? 0.128 : 0.101;
+                    float cardDepth = 0.101 + (AreaLabelRows(owner, regions) - 3) * 0.027;
                     float bottom = 0.021 + cardDepth * smoothstep(0, 1, opening);
                     bool body = opening > 0 && depth > 0 && abs(x) <= 0.19 * depth &&
                         y >= 0.010 * depth && y <= bottom * depth;
@@ -106,7 +106,8 @@ Shader "Surveyors Paradise/Area Update"
                 int2 segments[AREA_MAX_SEGMENTS];
                 int error = AreaBuildSubdivision(points, count, shape, vertices, triangles, segments);
                 if (cell == 0) return Focus(points, count, true, error == 0, points[0] + shape.labelOffset, shape.regionCount);
-                if (cell == 1) return float4(error == 0 ? shape.totalArea : 0, shape.perimeter, error, count);
+                if (cell == 1) return float4(error == 0 ? shape.projectedArea : 0, shape.perimeter,
+                    error, error == 0 ? shape.surfaceArea : 0);
                 if (cell == 3) return float4(shape.overlap, count, 1);
                 if (error != 0) return 0;
                 if (cell == 2) return float4(shape.labelOffset, shape.triangleCount);

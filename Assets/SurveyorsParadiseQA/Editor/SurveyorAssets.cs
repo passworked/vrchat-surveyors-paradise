@@ -18,7 +18,7 @@ namespace SurveyorsParadiseQA
     {
         public const string Product = "Assets/SurveyorsParadise";
         public const string PrefabPath = Product + "/SurveyorsParadise_MA.prefab";
-        internal const string GlyphAtlasPath = Product + "/Art/FusionPixel-12px-Atlas.png";
+        internal const string GlyphAtlasPath = Product + "/Art/FusionPixel-12px-Proportional-Atlas.png";
         public const string ScenePath = "Assets/SurveyorsParadiseQA/SurveyorAcceptance.unity";
         private const string Art = Product + "/Art";
         private const string Fx = Product + "/FX";

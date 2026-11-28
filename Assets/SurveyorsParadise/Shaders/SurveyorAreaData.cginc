@@ -18,7 +18,8 @@ sampler2D _AreaData;
 sampler2D _AreaState;
 
 // Capture cells: eight world-axis offsets, controls, frame origin, eye offset, forward and right.
-// Update cells: gaze, measurements, label offset, outline status, counts, vertices, triangles and segments.
+// Update cells: gaze, measurements (projected area, horizontal perimeter, error, surface area),
+// label offset, outline status, counts, vertices, triangles and segments.
 float4 AreaData(int column)
 {
     return tex2Dlod(_AreaData, float4((column + 0.5) / AREA_DATA_WIDTH, 0.5, 0, 0));
@@ -58,8 +59,8 @@ bool AreaLabelExists(int id, int count, bool closed, bool valid)
 
 int AreaLabelRows(int id, int regions)
 {
-    return (id > AREA_POINT_CAPACITY && id < AREA_FACE_LABEL) ||
-        (id == AREA_FACE_LABEL && regions > 1) ? 4 : 3;
+    if (id == AREA_FACE_LABEL) return regions > 1 ? 5 : 4;
+    return id > AREA_POINT_CAPACITY ? 4 : 3;
 }
 
 float3 AreaEdgeLabelPosition(int edge, int count, bool closed)

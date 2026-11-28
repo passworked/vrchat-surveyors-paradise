@@ -209,7 +209,7 @@ void AreaGeom(triangle AreaCarrier input[3], inout TriangleStream<AreaPixel> str
         values = float4(horizontal, length(delta), delta.y,
             horizontal > 0.00001 ? DisplayBearing(SurveyorYaw(delta)) : -999);
     }
-    if (role == AREA_FACE_LABEL) values = float4(stats.xy, count, AreaState(4).x);
+    if (role == AREA_FACE_LABEL) values = float4(stats.w, stats.xy, AreaState(4).x);
     if (opening > 0)
     {
         int rows = AreaLabelRows(role, role == AREA_FACE_LABEL ? (int)values.w : 0);
@@ -222,66 +222,83 @@ void AreaGeom(triangle AreaCarrier input[3], inout TriangleStream<AreaPixel> str
 #endif
 }
 
-int AreaTitle(int label, int column, int count)
+GlyphSample AreaTitle(int label, float width, int count, float2 pixel)
 {
-    if (label <= 8) return column == 0 ? 80 : 48 + label;
-    if (label == AREA_FACE_LABEL) return _LocaleEnabled > 0.5 ? LocalizedGlyph(SP_LOCAL_AREA_TITLE, column) :
-        GlyphFromLabel(uint4(0x41455241u, 0x20203120u, 0x20202020u, 0x20202020u), column);
+    if (label <= 8)
+        return CenteredRunGlyph(uint4(80u | ((uint)(48 + label) << 8), 0, 0, 0), 2, width, pixel);
+    if (label == AREA_FACE_LABEL)
+    {
+        if (_LocaleEnabled > 0.5) return LocalizedGlyph(SP_LOCAL_AREA_TITLE, pixel);
+        return CenteredRunGlyph(uint4(0x41455241u, 0x20203120u, 0, 0), 6, width, pixel); // AREA 1
+    }
     int start = label - 8;
-    if (column == 0 || column == 3) return 80;
-    if (column == 2) return 45;
-    return 48 + (column == 1 ? start : (start % max(1, count)) + 1);
+    int end = (start % max(1, count)) + 1;
+    uint word = 0x502d0050u | ((uint)(48 + start) << 8);
+    return CenteredRunGlyph(uint4(word, 48 + end, 0, 0), 5, width, pixel);
 }
 
-int AreaStatus(int column, int count, int error)
+GlyphSample AreaStatus(float2 pixel, int count, int error)
 {
-    if (_LocaleEnabled > 0.5 && error >= 1 && error <= 5)
+    const int width = 18 * SP_BITMAP_WIDTH;
+    if (error < 1 || error > 5)
     {
-        static const int messages[5] =
+        uint word = (uint)(48 + count) | (47u << 8) | (56u << 16);
+        return CenteredRunGlyph(uint4(word, 0, 0, 0), 3, width, pixel);
+    }
+    if (_LocaleEnabled > 0.5)
+    {
+        static const int localMessages[5] =
         {
             SP_LOCAL_NEED_POINTS, SP_LOCAL_DUPLICATE, SP_LOCAL_OVERLAP, SP_LOCAL_DEGENERATE, SP_LOCAL_POINT_LIMIT
         };
-        return LocalizedGlyph(messages[error - 1], column);
+        return LocalizedGlyph(localMessages[error - 1], pixel);
     }
-    if (error == 1) return GlyphFromLabel(uint4(0x4445454eu, 0x50203320u, 0x544e494fu, 0x20202053u), column - 2);
-    if (error == 2) return GlyphFromLabel(uint4(0x4c505544u, 0x54414349u, 0x4f502045u, 0x20544e49u), column - 1);
-    if (error == 3) return GlyphFromLabel(uint4(0x5245564fu, 0x2050414cu, 0x20202020u, 0x20202020u), column - 5);
-    if (error == 4) return GlyphFromLabel(uint4(0x45474544u, 0x4152454eu, 0x20204554u, 0x20202020u), column - 4);
-    if (error == 5) return GlyphFromLabel(uint4(0x4f502038u, 0x20544e49u, 0x494d494cu, 0x20202054u), column - 2);
-    if (column == 7) return 48 + count;
-    if (column == 8) return 47;
-    if (column == 9) return 56;
-    return 32;
+    static const uint4 messages[5] =
+    {
+        uint4(0x4445454eu, 0x50203320u, 0x544e494fu, 0x20202053u), // NEED 3 POINTS
+        uint4(0x4c505544u, 0x54414349u, 0x4f502045u, 0x20544e49u), // DUPLICATE POINT
+        uint4(0x5245564fu, 0x2050414cu, 0, 0),                    // OVERLAP
+        uint4(0x45474544u, 0x4152454eu, 0x20204554u, 0),          // DEGENERATE
+        uint4(0x4f502038u, 0x20544e49u, 0x494d494cu, 0x20202054u)  // 8 POINT LIMIT
+    };
+    static const int lengths[5] = { 13, 15, 7, 10, 13 };
+    return CenteredRunGlyph(messages[error - 1], lengths[error - 1], width, pixel);
 }
 
-int AreaDetail(int label, int row, int column, float4 data)
+GlyphSample AreaDetail(int label, int row, float2 pixel, float4 data)
 {
-    if (label >= 9 && label <= 16) return MeasurementGlyph(row, column, data, 0, 0);
+    if (label >= 9 && label <= 16) return MeasurementGlyph(row, pixel, data, 0, 0);
     if (label <= 8)
     {
-        if (column == 0) return 88 + row;
-        if (column == 1) return 58;
-        if (column >= 6 && column < 20) return NumberGlyph(data[row], column - 6, 14, 3, false);
-        return 32;
+        if (pixel.x < 3 * SP_BITMAP_WIDTH)
+            return RunGlyph(uint4((uint)(88 + row) | (58u << 8), 0, 0, 0), 2, pixel);
+        return RightAlignedNumber(data[row], 3, false, 20 * SP_BITMAP_WIDTH, pixel);
     }
-    if (column < 10)
+    if (pixel.x < 11 * SP_BITMAP_WIDTH)
     {
         if (_LocaleEnabled > 0.5)
         {
-            static const int readings[4] = { SP_LOCAL_AREA, SP_LOCAL_PERIMETER, SP_LOCAL_POINTS, SP_LOCAL_REGIONS };
-            return LocalizedGlyph(row == 0 && data.w > 1 ? SP_LOCAL_TOTAL_AREA : readings[row], column);
+            static const int readings[5] =
+            {
+                SP_LOCAL_SURFACE_AREA, SP_LOCAL_PROJECTED_AREA, SP_LOCAL_PERIMETER, SP_LOCAL_POINTS, SP_LOCAL_REGIONS
+            };
+            return LocalizedGlyph(readings[row], pixel);
         }
-        if (row == 0 && data.w > 1)
-            return GlyphFromLabel(uint4(0x61746f54u, 0x7241206cu, 0x20206165u, 0x20202020u), column); // Total Area
-        if (row == 0) return GlyphFromLabel(uint4(0x61657241u, 0x20202020u, 0x20202020u, 0x20202020u), column);
-        if (row == 1) return GlyphFromLabel(uint4(0x69726550u, 0x6574656du, 0x20202072u, 0x20202020u), column);
-        if (row == 2) return GlyphFromLabel(uint4(0x6e696f50u, 0x20207374u, 0x20202020u, 0x20202020u), column);
-        return GlyphFromLabel(uint4(0x69676552u, 0x20736e6fu, 0x20202020u, 0x20202020u), column);
+        if (row == 0) return RunGlyph(uint4(0x41204433u, 0x00616572u, 0, 0), 7, pixel); // 3D Area
+        if (row == 1) return RunGlyph(uint4(0x6a6f7250u, 0x65746365u, 0x72412064u, 0x00006165u), 14, pixel); // Projected Area
+        if (row == 2) return RunGlyph(uint4(0x69726550u, 0x6574656du, 0x20202072u, 0), 9, pixel);
+        if (row == 3) return RunGlyph(uint4(0x6e696f50u, 0x20207374u, 0, 0), 6, pixel);
+        return RunGlyph(uint4(0x69676552u, 0x20736e6fu, 0, 0), 7, pixel);
     }
-    if (column < 22) return NumberGlyph(data[row], column - 10, 12, row < 2 ? 2 : 0, false);
-    if (column == 23 && row < 2) return 109;
-    if (column == 24 && row == 0) return SP_SQUARED;
-    return 32;
+    const int numberRight = 22 * SP_BITMAP_WIDTH;
+    if (pixel.x < numberRight)
+    {
+        float number = row < 3 ? data[row] : (row == 3 ? (int)(_AreaCount + 0.5) : data.w);
+        return RightAlignedNumber(number, row < 3 ? 2 : 0, false, numberRight, pixel);
+    }
+    if (row >= 3) return EmptyGlyph();
+    pixel.x -= numberRight + GlyphAdvance(32);
+    return RunGlyph(uint4(109u | ((uint)SP_SQUARED << 8), 0, 0, 0), row < 2 ? 2 : 1, pixel);
 }
 
 float4 AreaFrag(AreaPixel input) : SV_Target
@@ -307,8 +324,7 @@ float4 AreaFrag(AreaPixel input) : SV_Target
     if (kind == -6)
     {
         float2 uv = float2(input.layout.x, (input.layout.y * 26 - 4) / 18);
-        int glyph = AreaStatus((int)uv.x, (int)input.data.x, (int)input.data.y);
-        float ink = uv.y >= 0 && uv.y < 1 ? GlyphInk(glyph, frac(uv)) : 0;
+        float ink = GlyphInk(AreaStatus(uv * SP_BITMAP_CELL, (int)input.data.x, (int)input.data.y));
         return lerp(float4(0.065, 0.037, 0.092, 0.84),
             float4(input.data.y > 0 ? Warning : Violet, 1), ink);
     }
@@ -317,7 +333,7 @@ float4 AreaFrag(AreaPixel input) : SV_Target
         int columns = kind <= 8 ? 2 : (kind <= 16 ? 5 : 6);
         float2 uv = float2((input.layout.x * (columns * 10 + 14) - 7) / 10, (input.layout.y * TitleHeight - 4) / 18);
         float ink = uv.x >= 0 && uv.x < columns && uv.y >= 0 && uv.y < 1 ?
-            GlyphInk(AreaTitle(kind, (int)uv.x, (int)input.data.x), frac(uv)) : 0;
+            GlyphInk(AreaTitle(kind, columns * SP_BITMAP_WIDTH, (int)input.data.x, uv * SP_BITMAP_CELL)) : 0;
         float2 border = min(input.layout, 1 - input.layout);
         return lerp(float4(0.073, 0.042, 0.105, 0.92), float4(Violet, 1),
             max(ink, (border.x < 0.015 || border.y < 0.055) ? 0.95 : 0));
@@ -329,8 +345,9 @@ float4 AreaFrag(AreaPixel input) : SV_Target
     float ink = 0;
     if (uv.y >= 0 && uv.y < rows && uv.x >= 0 && uv.x < 28)
     {
-        int row = (int)uv.y, column = (int)uv.x;
-        ink = GlyphInk(AreaDetail(label, row, column, input.data), frac(uv)) * fade;
+        int row = (int)uv.y;
+        float2 pixel = float2(uv.x, frac(uv.y)) * SP_BITMAP_CELL;
+        ink = GlyphInk(AreaDetail(label, row, pixel, input.data)) * fade;
     }
     float border = min(input.layout.x, 1 - input.layout.x) < 0.009 ? 0.6 : 0;
     return lerp(float4(0.052, 0.029, 0.08, 0.97 * fade), float4(0.93, 0.86, 1, fade), max(ink, border));

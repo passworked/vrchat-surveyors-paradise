@@ -75,7 +75,7 @@ Shader "Surveyors Paradise/First Person HUD"
                 // Place the entire panel near the shared forward view. Both eyes project the same plane.
                 float2 halfArea = float2(0.43, 0.31);
                 float width = min(0.60 * _HudScale, 0.72);
-                float2 size = float2(width, width * (18.0 * SP_HUD_ROWS) / (12.0 * SP_HUD_COLUMNS));
+                float2 size = float2(width, width * (SP_BITMAP_CELL.y * SP_HUD_ROWS) / (SP_BITMAP_CELL.x * SP_HUD_COLUMNS));
                 float2 stick = clamp(float2(_SP_HudX, _SP_HudY), -1, 1);
                 float2 position = float2(0.20, 0.76);
                 position += stick * lerp(position, 1 - position, step(0, stick));
@@ -119,7 +119,7 @@ Shader "Surveyors Paradise/First Person HUD"
                         }
                         else
                         {
-                            // The default cell is 16 x 24. Scale the source texels by whole screen pixels.
+                            // Scale the source texels by whole screen pixels.
                             float2 nativeSize = SP_BITMAP_CELL * float2(SP_HUD_COLUMNS, SP_HUD_ROWS);
                             float pixels = min(round(2 * max(1, scale) * _HudScale),
                                 floor(dimensions.x * 0.86 / nativeSize.x));
@@ -173,10 +173,10 @@ Shader "Surveyors Paradise/First Person HUD"
                 return float4(lerp(float3(0.01, 0.015, 0.025), ink, bestInk), max(bestInk, bestOutline * 0.87));
             }
 
-            float VrGlyphCoverage(int glyph, float2 uv, float2 dx, float2 dy)
+            float VrGlyphCoverage(GlyphSample glyph, float2 offset, float2 dx, float2 dy)
             {
-                return 0.25 * (GlyphInk(glyph, uv - dx - dy) + GlyphInk(glyph, uv + dx - dy)
-                    + GlyphInk(glyph, uv - dx + dy) + GlyphInk(glyph, uv + dx + dy));
+                return 0.25 * (GlyphInk(glyph, offset - dx - dy) + GlyphInk(glyph, offset + dx - dy)
+                    + GlyphInk(glyph, offset - dx + dy) + GlyphInk(glyph, offset + dx + dy));
             }
 
             float4 Frag(HUDPixel input) : SV_Target
@@ -187,22 +187,21 @@ Shader "Surveyors Paradise/First Person HUD"
                 {
                     float2 cells = input.uv * float2(SP_HUD_COLUMNS, SP_HUD_ROWS);
                     int row = clamp((int)cells.y, 0, SP_HUD_ROWS - 1);
-                    int column = (int)cells.x;
-                    int glyph = HudGlyph(row, column, input.world, input.view.xy, _SP_Speed, input.view.z, _SP_Session);
-                    float3 tint = column < 8 ? float3(0.72, 0.85, 0.92) : float3(0.96, 0.98, 1);
-                    float2 uv = frac(cells);
+                    float2 pixel = float2(cells.x, frac(cells.y)) * SP_BITMAP_CELL;
+                    GlyphSample glyph = HudGlyph(row, pixel, input.world, input.view.xy, _SP_Speed, input.view.z, _SP_Session);
+                    float3 tint = cells.x < 8 ? float3(0.72, 0.85, 0.92) : float3(0.96, 0.98, 1);
                     if (input.kind == 2)
                     {
-                        float2 dx = ddx(cells) * 0.3;
-                        float2 dy = ddy(cells) * 0.3;
-                        float ink = sqrt(VrGlyphCoverage(glyph, uv, dx, dy));
-                        float shadow = VrGlyphCoverage(glyph, uv - 1.0 / SP_BITMAP_CELL, dx, dy) * 0.80 * (1 - ink);
+                        float2 dx = ddx(cells) * SP_BITMAP_CELL * 0.3;
+                        float2 dy = ddy(cells) * SP_BITMAP_CELL * 0.3;
+                        float ink = sqrt(VrGlyphCoverage(glyph, 0, dx, dy));
+                        float shadow = VrGlyphCoverage(glyph, float2(-1, -1), dx, dy) * 0.80 * (1 - ink);
                         float alpha = ink + shadow;
                         color = float4((tint * ink + float3(0.018, 0.025, 0.036) * shadow) / max(alpha, 0.001), alpha);
                     }
                     else
                     {
-                        color = PixelType(glyph, uv, tint);
+                        color = PixelType(glyph, tint);
                     }
                 }
                 else

@@ -16,13 +16,13 @@
 
 - **HUD** 显示世界 XYZ、网格、视角、速度和帧时间。可用二轴控件调节 HUD 位置。
 - **A/B 放样** 首个点锁定后，另一个端点随 Avatar 实时更新，显示点坐标、平距、斜距、高差和方位。
-- **面积** 最多记录 8 点，按 XZ 水平投影计算面积。自交轮廓会在交点切分并分别填充封闭区域。注视世界标签可展开点、线或面的读数。
+- **面积** 最多记录 8 点，同时显示三维面积和 XZ 水平投影面积。自交轮廓会在投影交点切分，两项面积分别加总。注视世界标签可展开点、线或面的读数。
 
 ## 源码与验收
 
 - `Assets/SurveyorsParadise/` 包含可编辑的着色器、材质、动画、菜单与 Prefab。使用源码时，将该目录和同名 `.meta` 复制到已有 VCC Avatar 工程的 `Assets/` 下。
 - `Assets/SurveyorsParadiseQA/` 包含编辑器验收场景和作者工具。复制该目录及其 `.meta` 后，通过 `Surveyors Paradise > Run Editor Acceptance` 运行验收。[编辑器验收记录](Deliverables/编辑器验收记录.md)
-- `Tools/SurveyorLocalization/` 包含读数字图烘焙脚本。用 Python 和 Pillow 运行 `python Tools/SurveyorLocalization/bake_labels.py <Fusion-Pixel-12px-monospaced-BDF.zip>`。[字体发行版](https://github.com/TakWolf/fusion-pixel-font/releases/tag/2026.11.10)
+- `Tools/SurveyorLocalization/` 包含读数字图烘焙脚本。用 Python 和 Pillow 运行 `python Tools/SurveyorLocalization/bake_labels.py <Fusion-Pixel-12px-proportional-BDF.zip>`。[字体发行版](https://github.com/TakWolf/fusion-pixel-font/releases/tag/2026.11.10)
 
 ## 许可证
 

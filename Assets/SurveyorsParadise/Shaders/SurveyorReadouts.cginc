@@ -33,26 +33,21 @@ static const int LocalMeasurementRows[5] =
     SP_LOCAL_HORIZONTAL, SP_LOCAL_SLOPE, SP_LOCAL_HEIGHT_DIFF, SP_LOCAL_AZIMUTH, SP_LOCAL_ELEVATION
 };
 
-int NumberWidth(float value, int decimals)
+GlyphSample CoordinateGlyph(float3 position, int decimals, float2 pixel)
 {
-    float rounded = abs(value) + 0.5 / PowerOfTen(decimals);
-    int digits = 1;
+    const uint4 divider = uint4(0x00202f20u, 0, 0, 0); // " / "
+    int dividerWidth = RunWidth(divider, 3);
     [unroll]
-    for (int place = 1; place <= 7; place++)
-        digits += rounded >= (float)PowerOfTen(place) ? 1 : 0;
-    int signColumn = value < 0 && rounded >= 1.0 / (float)PowerOfTen(decimals) ? 1 : 0;
-    return digits + signColumn + (decimals > 0 ? 1 + decimals : 0);
-}
-
-int CoordinateGlyph(float3 position, int column, int decimals)
-{
-    int3 widths = int3(NumberWidth(position.x, decimals), NumberWidth(position.y, decimals),
-        NumberWidth(position.z, decimals));
-    int3 offsets = int3(0, widths.x + 3, widths.x + widths.y + 6);
-    int axis = column >= offsets.z ? 2 : (column >= offsets.y ? 1 : 0);
-    int slot = column - offsets[axis];
-    int width = widths[axis];
-    return axis < 2 && slot == width + 1 ? 47 : NumberGlyph(position[axis], slot, width, decimals, false);
+    for (int axis = 0; axis < 3; axis++)
+    {
+        ReadoutNumber number = FormatNumber(position[axis], decimals, false);
+        int width = NumberWidth(number);
+        if (pixel.x < width) return NumberGlyph(number, pixel);
+        pixel.x -= width;
+        if (axis < 2 && pixel.x < dividerWidth) return RunGlyph(divider, 3, pixel);
+        pixel.x -= dividerWidth;
+    }
+    return EmptyGlyph();
 }
 
 float DisplayBearing(float degrees)
@@ -60,86 +55,98 @@ float DisplayBearing(float degrees)
     return degrees >= 359.995 ? 0.0 : degrees;
 }
 
-int HudGlyph(int row, int column, float3 position, float2 viewAngles, float speed, float dt, float time)
+GlyphSample ViewAngleGlyph(float2 angles, float2 pixel)
 {
-    int glyph = 32;
-    column -= 8;
-    if (column < 0)
-        glyph = _LocaleEnabled > 0.5 && LocalHudRows[row] >= 0 ?
-            LocalizedGlyph(LocalHudRows[row], column + 8) : GlyphFromLabel(HudLabels[row], column + 8);
-    else if (row == 0)
-        glyph = CoordinateGlyph(position, column, 3);
-    else if (row == 1)
-        glyph = CoordinateGlyph(floor(position), column, 0);
-    else if (row == 2)
-        glyph = column < 2 ? CompassGlyph(viewAngles.x, column) : 32;
-    else if (row == 3)
+    bool localized = _LocaleEnabled > 0.5;
+    int yawWidth = localized ? LocalizedWidth(SP_LOCAL_YAW) + GlyphAdvance(32) + 1 : RunWidth(YawLabel, 4);
+    if (pixel.x < yawWidth)
     {
-        if (column < 4) glyph = _LocaleEnabled > 0.5 ? LocalizedGlyph(SP_LOCAL_YAW, column) : GlyphFromLabel(YawLabel, column);
-        else if (column < 10) glyph = NumberGlyph(DisplayBearing(viewAngles.x), column - 4, 6, 2, false);
-        else if (column == 10 || column == 27) glyph = SP_DEGREE;
-        else if (column < 20) glyph = _LocaleEnabled > 0.5 ? LocalizedGlyph(SP_LOCAL_PITCH, column - 11) :
-            GlyphFromLabel(PitchLabel, column - 11);
-        else glyph = NumberGlyph(viewAngles.y, column - 20, 7, 2, false);
+        if (localized) return LocalizedGlyph(SP_LOCAL_YAW, pixel);
+        return RunGlyph(YawLabel, 4, pixel);
     }
-    else if (row == 4)
+    pixel.x -= yawWidth;
+    ReadoutNumber yaw = FormatNumber(DisplayBearing(angles.x), 2, false);
+    int width = NumberWidth(yaw);
+    if (pixel.x < width) return NumberGlyph(yaw, pixel);
+    pixel.x -= width;
+    int degree = GlyphAdvance(SP_DEGREE);
+    if (pixel.x < degree) return MakeGlyph(SP_DEGREE, pixel);
+    pixel.x -= degree;
+
+    int pitchWidth = localized ? LocalizedWidth(SP_LOCAL_PITCH) + GlyphAdvance(32) + 1 : RunWidth(PitchLabel, 9);
+    if (pixel.x < pitchWidth)
     {
-        int width = NumberWidth(speed, 2);
-        glyph = column < width ? NumberGlyph(speed, column, width, 2, false)
-            : GlyphFromLabel(SpeedUnit, column - width);
+        if (localized) return LocalizedGlyph(SP_LOCAL_PITCH, pixel);
+        return RunGlyph(PitchLabel, 9, pixel);
     }
-    else if (row == 5 || row == 6)
-    {
-        if (dt <= 0)
-            glyph = column == 0 ? SP_DASH : 32;
-        else
-        {
-            int decimals = row == 5 ? 1 : 2;
-            float value = row == 5 ? rcp(dt) : dt * 1000.0;
-            int width = NumberWidth(value, decimals);
-            if (column < width) glyph = NumberGlyph(value, column, width, decimals, false);
-            else if (row == 6) glyph = GlyphFromLabel(FrameUnit, column - width);
-        }
-    }
-    else
-        glyph = ClockGlyph(time, column);
-    return glyph;
+    pixel.x -= pitchWidth;
+    ReadoutNumber pitch = FormatNumber(angles.y, 2, false);
+    width = NumberWidth(pitch);
+    if (pixel.x < width) return NumberGlyph(pitch, pixel);
+    pixel.x -= width;
+    return MakeGlyph(SP_DEGREE, pixel);
 }
 
-int MeasurementGlyph(int row, int column, float4 distances, float elevation, int target)
+GlyphSample HudGlyph(int row, float2 pixel, float3 position, float2 angles, float speed, float dt, float time)
+{
+    const int labelWidth = 8 * SP_BITMAP_WIDTH;
+    if (pixel.x < labelWidth)
+    {
+        if (_LocaleEnabled > 0.5 && LocalHudRows[row] >= 0) return LocalizedGlyph(LocalHudRows[row], pixel);
+        return RunGlyph(HudLabels[row], 8, pixel);
+    }
+    pixel.x -= labelWidth;
+    if (row == 0) return CoordinateGlyph(position, 3, pixel);
+    if (row == 1) return CoordinateGlyph(floor(position), 0, pixel);
+    if (row == 2) return CompassGlyph(angles.x, pixel);
+    if (row == 3) return ViewAngleGlyph(angles, pixel);
+    if (row == 7) return ClockGlyph(time, pixel);
+    if (row != 4 && dt <= 0) return MakeGlyph(SP_DASH, pixel);
+
+    float value = row == 4 ? speed : (row == 5 ? rcp(dt) : dt * 1000.0);
+    ReadoutNumber number = FormatNumber(value, row == 5 ? 1 : 2, false);
+    int width = NumberWidth(number);
+    if (pixel.x < width) return NumberGlyph(number, pixel);
+    pixel.x -= width;
+    if (row == 4) return RunGlyph(SpeedUnit, 4, pixel);
+    if (row == 6) return RunGlyph(FrameUnit, 3, pixel);
+    return EmptyGlyph();
+}
+
+GlyphSample MeasurementGlyph(int row, float2 pixel, float4 distances, float elevation, int target)
 {
     static const uint4 labels[5] =
     {
         uint4(0x69726f48u, 0x746e6f7au, 0x20206c61u, 0u), // Horizontal
         uint4(0x706f6c53u, 0x20202065u, 0u, 0u),         // Slope
-        uint4(0x20204800u | (uint)SP_DELTA, 0u, 0u, 0u), // ΔH
+        uint4(0x20204800u | (uint)SP_DELTA, 0u, 0u, 0u), // Delta H
         uint4(0x6d697a41u, 0x20687475u, 0u, 0u),         // Azimuth
         uint4(0x76656c45u, 0x6f697461u, 0x2020206eu, 0u)  // Elevation
     };
-    int glyph = 32;
-    if (column < 11)
+    if (pixel.x < 11 * SP_BITMAP_WIDTH)
     {
         if (_LocaleEnabled > 0.5)
         {
             int localized = LocalMeasurementRows[row];
             if (row == 3 && target != 0) localized = target == 1 ? SP_LOCAL_TO_A : SP_LOCAL_TO_B;
-            return LocalizedGlyph(localized, column);
+            return LocalizedGlyph(localized, pixel);
         }
         uint4 label = labels[row];
         if (row == 3 && target != 0)
             label = uint4(0x74207a41u, target == 1 ? 0x2041206fu : 0x2042206fu, 0u, 0u); // Az to A / B
-        glyph = GlyphFromLabel(label, column);
+        return RunGlyph(label, 11, pixel);
     }
-    else if (column >= 12)
+    const int numberRight = 24 * SP_BITMAP_WIDTH;
+    bool angle = row >= 3;
+    float value = row == 4 ? elevation : distances[min(row, 3)];
+    if (angle && value < -180.0)
     {
-        bool angle = row >= 3;
-        float value = row == 4 ? elevation : distances[min(row, 3)];
-        if (angle && value < -180.0) glyph = column == 23 ? SP_DASH : 32;
-        else if (column < 24) glyph = NumberGlyph(value, column - 12, 12, 2, row == 2);
-        else if (angle) glyph = column == 24 ? SP_DEGREE : 32;
-        else if (column == 25) glyph = 109;
+        pixel.x -= numberRight - GlyphAdvance(SP_DASH);
+        return MakeGlyph(SP_DASH, pixel);
     }
-    return glyph;
+    if (pixel.x < numberRight) return RightAlignedNumber(value, 2, row == 2, numberRight, pixel);
+    pixel.x -= numberRight + (angle ? 0 : GlyphAdvance(32));
+    return MakeGlyph(angle ? SP_DEGREE : 109, pixel);
 }
 
 #endif

@@ -25,4 +25,4 @@ VRChat Avatar SDK와 Modular Avatar를 설치한 프로젝트에서 한국어 Pr
 
 ---
 
-The readouts use the monospaced 12 px edition of Fusion Pixel Font, with the corresponding locale glyphs for Simplified Chinese, Japanese, and Korean. [Upstream release](https://github.com/TakWolf/fusion-pixel-font/releases/tag/2026.11.10) · [Font licenses](../Art/FusionPixel-12px-LICENSE.txt)
+The readouts use the proportional 12 px edition of Fusion Pixel Font, with the corresponding locale glyphs for Simplified Chinese, Japanese, and Korean. [Upstream release](https://github.com/TakWolf/fusion-pixel-font/releases/tag/2026.11.10) · [Font licenses](../Art/FusionPixel-12px-LICENSE.txt)

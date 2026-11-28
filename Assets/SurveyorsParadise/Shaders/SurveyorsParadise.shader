@@ -241,7 +241,7 @@ Shader "Surveyors Paradise/World Measurements"
                 float2 dimensions = EyeDimensions();
                 float scale = dimensions.y / 1080.0;
                 float surveyPixels = min(round(1.36 * scale * _SurveyScale), floor((dimensions.x - 16) / (12 * (SP_LABEL_COLUMNS + 1))));
-                float2 surveyCell = float2(12, 18) * max(1, surveyPixels);
+                float2 surveyCell = SP_BITMAP_CELL * (1.5 * max(1, surveyPixels));
 
                 // The first carrier is rigidly attached to the Avatar origin and is the live endpoint.
                 float4 localA = lockedA ? input[1].localPosition : input[0].localPosition;
@@ -353,15 +353,15 @@ Shader "Surveyors Paradise/World Measurements"
                 }
                 else if (panel.x < 3)
                 {
-                    float2 letter = (panel - float2(0.5, 0.9)) * 0.5;
-                    float ink = GlyphInk(pointA ? 65 : 66, letter);
+                    float2 letter = (panel - float2(0.5, 0.7)) * 0.5 * SP_BITMAP_CELL;
+                    float ink = GlyphInk(CenteredRunGlyph(uint4(pointA ? 65 : 66, 0, 0, 0), 1, SP_BITMAP_WIDTH, letter));
                     if (live)
                     {
-                        float2 cells = (panel - float2(0.32, 2.95)) / 0.60;
-                        int column = (int)floor(cells.x);
-                        int glyph = _LocaleEnabled > 0.5 ? LocalizedGlyph(SP_LOCAL_LIVE, column) :
-                            GlyphFromLabel(uint4(0x4556494cu, 0, 0, 0), column); // LIVE
-                        ink = max(ink, GlyphInk(glyph, float2(frac(cells.x), cells.y)));
+                        float2 pixel = (panel - float2(0.32, 2.95)) * SP_BITMAP_CELL / 0.60;
+                        GlyphSample glyph;
+                        if (_LocaleEnabled > 0.5) glyph = LocalizedGlyph(SP_LOCAL_LIVE, pixel);
+                        else glyph = CenteredRunGlyph(uint4(0x4556494cu, 0, 0, 0), 4, 4 * SP_BITMAP_WIDTH, pixel); // LIVE
+                        ink = max(ink, GlyphInk(glyph));
                     }
                     result = lerp(result, float4(color, 1), ink);
                 }
@@ -371,10 +371,11 @@ Shader "Surveyors Paradise/World Measurements"
                     if (all(cells >= 0) && cells.x < 15 && cells.y < 3)
                     {
                         int row = (int)cells.y;
-                        int column = (int)cells.x;
-                        int glyph = column == 0 ? 88 + row : NumberGlyph(position[row], column - 2, 13, 3, false);
-                        float3 tint = column == 0 ? color : float3(0.96, 0.98, 1);
-                        result = lerp(result, float4(tint, 1), GlyphInk(glyph, frac(cells)));
+                        float2 pixel = float2(cells.x, frac(cells.y)) * SP_BITMAP_CELL;
+                        float ink = cells.x < 1 ? GlyphInk(MakeGlyph(88 + row, pixel)) :
+                            GlyphInk(RightAlignedNumber(position[row], 3, false, 15 * SP_BITMAP_WIDTH, pixel));
+                        float3 tint = cells.x < 1 ? color : float3(0.96, 0.98, 1);
+                        result = lerp(result, float4(tint, 1), ink);
                     }
                 }
                 return result;
@@ -431,10 +432,10 @@ Shader "Surveyors Paradise/World Measurements"
                     return float4(lerp(_PointAColor.rgb, _PointBColor.rgb, input.uv.x), 0.92);
                 if (any(cells < 0) || any(cells >= float2(SP_LABEL_COLUMNS, SP_LABEL_ROWS))) return panel;
                 int row = (int)cells.y;
-                int column = (int)cells.x;
-                int glyph = MeasurementGlyph(row, column, input.readings, input.extra.x, (int)input.extra.y);
-                float3 tint = column < 11 ? float3(0.69, 0.83, 0.91) : float3(0.96, 0.98, 1);
-                return lerp(panel, float4(tint, 1), GlyphInk(glyph, frac(cells)));
+                float2 pixel = float2(cells.x, frac(cells.y)) * SP_BITMAP_CELL;
+                GlyphSample glyph = MeasurementGlyph(row, pixel, input.readings, input.extra.x, (int)input.extra.y);
+                float3 tint = cells.x < 11 ? float3(0.69, 0.83, 0.91) : float3(0.96, 0.98, 1);
+                return lerp(panel, float4(tint, 1), GlyphInk(glyph));
             }
             ENDCG
         }
