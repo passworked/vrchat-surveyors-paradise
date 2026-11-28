@@ -1,33 +1,35 @@
-# 测绘人的天堂 / Surveyor’s Paradise
+# Surveyor’s Paradise
 
-面向 VRChat Desktop 和 PCVR 的 Avatar 测绘工具，支持 HUD 遥测、A/B 两点放样与多边形面积测量。简体中文、日语、英语和韩语各有一个 Prefab 变体。
+**日本語** · [English](README.en.md) · [简体中文](README.zh-CN.md)
 
-[下载 Unity 包](https://github.com/passworked/vrchat-surveyors-paradise/releases/latest) · [完整安装与操作说明](Assets/SurveyorsParadise/安装说明.md) · [多语言快速入门](Assets/SurveyorsParadise/Localization/README.md)
+VRChat の Desktop／PCVR 向けアバター用測量ツールです。HUD による計測情報の表示、A/B 2点による位置出し、多角形の面積測定に対応しています。簡体字中国語、日本語、英語、韓国語の Prefab バリアントが用意されています。
 
-![自交五角星分区面积测量](Deliverables/EditorAcceptance/23-area-pentagram.png)
+[Unity パッケージをダウンロード](https://github.com/passworked/vrchat-surveyors-paradise/releases/latest) · [詳しい導入・操作ガイド（中国語）](Assets/SurveyorsParadise/安装说明.md) · [多言語クイックスタート](Assets/SurveyorsParadise/Localization/README.md#日本語)
 
-## 安装
+![自己交差する五芒星の面積測定](Deliverables/EditorAcceptance/23-area-pentagram.png)
 
-1. 在 VRChat Creator Companion 中打开 Avatar 工程，并安装 VRChat Avatar SDK 和 Modular Avatar。编辑器验收使用 Unity 2022.3.22f1、Avatar SDK 3.10.6 和 Modular Avatar 1.19.1。
-2. 导入 Releases 中的 `SurveyorsParadise.unitypackage`。
-3. 从 `Assets/SurveyorsParadise/Localization/` 选择一个语言 Prefab 变体，直接放在 Avatar 根节点下。简中版本的表情菜单入口为「测绘」。每个 Avatar 安装一个变体。
+## 導入
 
-## 功能
+1. VRChat Creator Companion でアバタープロジェクトを開き、VRChat Avatar SDK と Modular Avatar を導入します。エディターでの動作確認には Unity 2022.3.22f1、Avatar SDK 3.10.6、Modular Avatar 1.19.1 を使用しています。
+2. Releases から `SurveyorsParadise.unitypackage` をダウンロードし、インポートします。
+3. `Assets/SurveyorsParadise/Localization/` から使用する言語の Prefab を選び、アバターのルート直下に配置します。日本語版は Expressions メニューの「測量」から開けます。アバターごとに一つのバリアントを使用してください。
 
-- **HUD** 显示世界 XYZ、网格、视角、速度和帧时间。可用二轴控件调节 HUD 位置。
-- **A/B 放样** 首个点锁定后，另一个端点随 Avatar 实时更新，显示点坐标、平距、斜距、高差和方位。
-- **面积** 最多记录 8 点，同时显示三维面积和 XZ 水平投影面积。自交轮廓会在投影交点切分，两项面积分别加总。注视世界标签可展开点、线或面的读数。
+## 機能
 
-## 源码与验收
+- **HUD** はワールド座標（XYZ）、グリッド、視点の向き、速度、フレーム時間を表示します。2軸コントロールで HUD の位置を調整できます。
+- **A/B 2点** では、一方の点を固定すると、もう一方の点がアバターに追従します。各点の座標、水平距離、斜距離、高低差、方位を表示します。
+- **面積** は最大8点を記録し、3次元の表面積と XZ 平面への水平投影面積を同時に表示します。輪郭が自己交差する場合は投影上の交点で領域を分割し、それぞれの面積を合計します。ワールド内のラベルに視線を合わせると、点・辺・面の測定値が展開されます。
 
-- `Assets/SurveyorsParadise/` 包含可编辑的着色器、材质、动画、菜单与 Prefab。使用源码时，将该目录和同名 `.meta` 复制到已有 VCC Avatar 工程的 `Assets/` 下。
-- `Assets/SurveyorsParadiseQA/` 包含编辑器验收场景和作者工具。复制该目录及其 `.meta` 后，通过 `Surveyors Paradise > Run Editor Acceptance` 运行验收。[编辑器验收记录](Deliverables/编辑器验收记录.md)
-- `Tools/SurveyorLocalization/` 包含读数字图烘焙脚本。用 Python 和 Pillow 运行 `python Tools/SurveyorLocalization/bake_labels.py <Fusion-Pixel-12px-proportional-BDF.zip>`。[字体发行版](https://github.com/TakWolf/fusion-pixel-font/releases/tag/2026.11.10)
+## ソースコードと動作確認
 
-## 许可证
+- `Assets/SurveyorsParadise/` に編集可能なシェーダー、マテリアル、アニメーション、メニュー、Prefab が含まれています。ソースから導入する場合は、このフォルダーと対応する `.meta` ファイルを既存の VCC アバタープロジェクトの `Assets/` にコピーします。
+- `Assets/SurveyorsParadiseQA/` にエディターでの動作確認用シーンと開発用ツールが含まれています。このフォルダーと対応する `.meta` ファイルをコピーし、`Surveyors Paradise > Run Editor Acceptance` からテストを実行します。[動作確認記録（中国語）](Deliverables/编辑器验收记录.md)
+- `Tools/SurveyorLocalization/` に測定値ラベルの字形画像を生成するスクリプトが含まれています。Python と Pillow を用意し、`python Tools/SurveyorLocalization/bake_labels.py <Fusion-Pixel-12px-proportional-BDF.zip>` を実行します。[フォントのリリース](https://github.com/TakWolf/fusion-pixel-font/releases/tag/2026.11.10)
 
-- 原创代码和配套文档采用 [MIT](LICENSE)。
-- 原创美术采用 [CC BY 4.0](Assets/SurveyorsParadise/Licenses/CC-BY-4.0.txt)。
-- Fusion Pixel Font 字图遵循 [SIL Open Font License 1.1 及上游许可](Assets/SurveyorsParadise/Art/FusionPixel-12px-LICENSE.txt)。
+## ライセンス
 
-[授权范围与美术署名方式](Assets/SurveyorsParadise/Licenses/README.md)
+- オリジナルのコードと付属ドキュメントには [MIT ライセンス](LICENSE) が適用されます。
+- オリジナルのアートワークには [CC BY 4.0](Assets/SurveyorsParadise/Licenses/CC-BY-4.0.txt) が適用されます。
+- Fusion Pixel Font の字形画像には [SIL Open Font License 1.1 および配布元のライセンス表記](Assets/SurveyorsParadise/Art/FusionPixel-12px-LICENSE.txt) が適用されます。
+
+[ライセンスの適用範囲とアートワークのクレジット表記](Assets/SurveyorsParadise/Licenses/README.md)
