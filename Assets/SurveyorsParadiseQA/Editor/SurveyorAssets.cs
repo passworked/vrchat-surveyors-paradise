@@ -311,6 +311,8 @@ namespace SurveyorsParadiseQA
             var vr = Clip("HUD VR mode");
             SetMaterialCurve(desktop, "_SP_VR", Constant(0), hud: true);
             SetMaterialCurve(vr, "_SP_VR", Constant(1), hud: true);
+            SurveyorAreaAssets.SetViewMode(desktop, false);
+            SurveyorAreaAssets.SetViewMode(vr, true);
             var desktopState = State(mode, "Desktop", desktop);
             var vrState = State(mode, "VR", vr);
             mode.defaultState = desktopState;

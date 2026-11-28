@@ -21,31 +21,52 @@ Shader "Surveyors Paradise/Area Update"
 
             float4 Focus(float3 points[AREA_POINT_CAPACITY], int count, bool closed, bool valid, float3 interior, int regions)
             {
-                const float acquireCosine = 0.99955; // About 1.7 degrees around the title.
-                const float retainCosine = 0.99945;
                 const float releaseDelay = 0.09;
                 float4 previous = PreviousAreaCell(0);
                 int owner = (int)previous.x;
                 float opening = saturate(previous.y);
                 float dwell = previous.z;
                 int pending = (int)previous.w;
-                float3 eye = AreaData(10).xyz, forward = AreaData(11).xyz, right = AreaData(12).xyz;
-                float3 up = cross(forward, right);
+                float4 observer = AreaData(10);
+                bool vr = observer.w > 0.5;
+                const float desktopAcquireCosine = 0.99955; // 1.7 degrees.
+                const float vrAcquireCosine = 0.9978; // 3.8 degrees.
+                const float desktopRetainCosine = 0.99945;
+                const float vrRetainCosine = 0.9968; // 4.6 degrees.
+                float3 eye = observer.xyz, forward = AreaData(11).xyz;
                 float dt = clamp(unity_DeltaTime.x, 0, 0.05);
                 if (count == 0 || AreaData(8).w < 0.5) return 0;
 
                 if (owner != 0 && AreaLabelExists(owner, count, closed, valid))
                 {
                     float3 toTitle = AreaLabelPosition(owner, points, count, closed, interior) - eye;
-                    float depth = dot(toTitle, forward);
-                    float x = dot(toTitle, right), y = dot(toTitle, up);
-                    float3 direction = normalize(toTitle);
-                    bool title = dot(direction, forward) >= retainCosine;
+                    float3 direction = toTitle * rsqrt(max(dot(toTitle, toTitle), 0.000001));
+                    float alignment = dot(direction, forward);
+                    bool title = alignment >= (vr ? vrRetainCosine : desktopRetainCosine);
                     // Keep the open card readable without reserving space above or far below it.
-                    float cardDepth = 0.101 + (AreaLabelRows(owner, regions) - 3) * 0.027;
-                    float bottom = 0.021 + cardDepth * smoothstep(0, 1, opening);
-                    bool body = opening > 0 && depth > 0 && abs(x) <= 0.19 * depth &&
-                        y >= 0.010 * depth && y <= bottom * depth;
+                    bool body = false;
+                    if (opening > 0 && alignment > 0)
+                    {
+                        float reveal = smoothstep(0, 1, opening);
+                        float cardDepth = 0.101 + (AreaLabelRows(owner, regions) - 3) * 0.027;
+                        if (vr)
+                        {
+                            float3 right, up;
+                            AreaLabelAxes(direction, right, up);
+                            // Test against the same upright plane used to draw the VR card.
+                            float x = dot(forward, right), y = -dot(forward, up);
+                            float bottom = 0.035 + cardDepth * reveal * 1.8;
+                            body = abs(x) <= 0.32 * alignment && y >= 0 && y <= bottom * alignment;
+                        }
+                        else
+                        {
+                            float3 right = AreaData(12).xyz, up = cross(forward, right);
+                            float depth = dot(toTitle, forward);
+                            float x = dot(toTitle, right), y = dot(toTitle, up);
+                            float bottom = 0.021 + cardDepth * reveal;
+                            body = abs(x) <= 0.19 * depth && y >= 0.010 * depth && y <= bottom * depth;
+                        }
+                    }
                     if (title || body)
                     {
                         dwell = 0;
@@ -62,7 +83,7 @@ Shader "Surveyors Paradise/Area Update"
 
                 if (owner != 0) { dwell = 0; pending = 0; }
                 int candidate = 0;
-                float best = acquireCosine;
+                float best = vr ? vrAcquireCosine : desktopAcquireCosine;
                 [loop]
                 for (int id = 1; id <= AREA_FACE_LABEL; id++)
                 {

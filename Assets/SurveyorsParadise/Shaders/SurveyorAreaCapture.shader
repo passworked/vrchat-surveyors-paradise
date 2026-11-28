@@ -5,6 +5,7 @@ Shader "Surveyors Paradise/Area Coordinate Capture"
         [HideInInspector] _AreaCount ("Recorded points", Float) = 0
         [HideInInspector] _AreaClosed ("Closed", Float) = 0
         [HideInInspector] _AreaHint ("Hint", Float) = 0
+        [HideInInspector] _AreaVR ("VR mode", Float) = 0
     }
     SubShader
     {
@@ -24,7 +25,7 @@ Shader "Surveyors Paradise/Area Coordinate Capture"
             #include "UnityCG.cginc"
             #include "SurveyorAreaData.cginc"
 
-            float _AreaCount, _AreaClosed, _AreaHint;
+            float _AreaCount, _AreaClosed, _AreaHint, _AreaVR;
             float3 _VRChatScreenCameraPos;
             float4 _VRChatScreenCameraRot;
 
@@ -79,7 +80,7 @@ Shader "Surveyors Paradise/Area Coordinate Capture"
                 else if (column == 9)
                     output.value = float4(origin, 1);
                 else if (column == 10)
-                    output.value = float4(_VRChatScreenCameraPos - origin, 0);
+                    output.value = float4(_VRChatScreenCameraPos - origin, _AreaVR);
                 else if (column == 11)
                     output.value = float4(RotateByQuaternion(_VRChatScreenCameraRot, float3(0, 0, 1)), 0);
                 else if (column == 12)

@@ -17,7 +17,7 @@
 sampler2D _AreaData;
 sampler2D _AreaState;
 
-// Capture cells: eight world-axis offsets, controls, frame origin, eye offset, forward and right.
+// Capture cells: eight world-axis offsets, controls, frame origin, eye offset and VR mode, forward and right.
 // Update cells: gaze, measurements (projected area, horizontal perimeter, error, surface area),
 // label offset, outline status, counts, vertices, triangles and segments.
 float4 AreaData(int column)
@@ -61,6 +61,15 @@ int AreaLabelRows(int id, int regions)
 {
     if (id == AREA_FACE_LABEL) return regions > 1 ? 5 : 4;
     return id > AREA_POINT_CAPACITY ? 4 : 3;
+}
+
+void AreaLabelAxes(float3 towardLabel, out float3 right, out float3 up)
+{
+    // Use world up to remove head roll, including when the observer looks down at the label.
+    float3 horizontal = float3(towardLabel.z, 0, -towardLabel.x);
+    float lengthSquared = dot(horizontal, horizontal);
+    right = lengthSquared > 0.000001 ? horizontal * rsqrt(lengthSquared) : float3(1, 0, 0);
+    up = normalize(cross(towardLabel, right));
 }
 
 float3 AreaEdgeLabelPosition(int edge, int count, bool closed)

@@ -22,6 +22,11 @@ namespace SurveyorsParadiseQA
         private static readonly string[] Commands = { "Record", "Undo", "Close", "Continue", "Clear" };
         private static readonly string[] Buttons = { "记录点", "撤销末点", "闭合", "继续采点", "清空" };
 
+        internal static void SetViewMode(AnimationClip clip, bool vr)
+        {
+            Curve<SkinnedMeshRenderer>(clip, "Coordinate Capture", "material._AreaVR", vr ? 1 : 0);
+        }
+
         public static void InstallOnPrefab()
         {
             using (var contents = new PrefabUtility.EditPrefabContentsScope(SurveyorAssets.PrefabPath))

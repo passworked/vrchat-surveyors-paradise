@@ -72,6 +72,34 @@ void AreaQuad(inout TriangleStream<AreaPixel> stream, float2 topLeft, float2 siz
     stream.RestartStrip();
 }
 
+#if !defined(AREA_FILL_PASS) && !defined(AREA_STROKE_PASS)
+void AreaLabelQuad(inout TriangleStream<AreaPixel> stream, float2 topLeft, float2 size, float2 dimensions,
+    int kind, float4 data, float2 layout, bool vr, float3 view, float3 right, float3 down)
+{
+    if (!vr)
+    {
+        AreaQuad(stream, ViewToPixel(view, dimensions) + topLeft, size, dimensions, kind, data, layout);
+        return;
+    }
+
+    AreaPixel output;
+    UNITY_INITIALIZE_OUTPUT(AreaPixel, output);
+    UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+    output.kind = kind;
+    output.data = data;
+    [unroll]
+    for (int i = 0; i < 4; i++)
+    {
+        float2 corner = float2(i & 1, i >> 1);
+        float2 offset = topLeft + size * corner;
+        output.position = mul(UNITY_MATRIX_P, float4(view + right * offset.x + down * offset.y, 1));
+        output.layout = corner * layout;
+        stream.Append(output);
+    }
+    stream.RestartStrip();
+}
+#endif
+
 void AreaStroke(inout TriangleStream<AreaPixel> stream, float3 a, float3 b, float2 dimensions, float scale, int kind)
 {
     float nearPlane = max(_ProjectionParams.y + 0.001, 0.02);
@@ -194,12 +222,30 @@ void AreaGeom(triangle AreaCarrier input[3], inout TriangleStream<AreaPixel> str
 
     float3 view = AreaView(anchor);
     if (-view.z <= max(_ProjectionParams.y, 0.02)) return;
-    float2 center = ViewToPixel(view, dimensions);
+    float4 observer = AreaData(10);
+    bool vr = observer.w > 0.5;
+    float3 right = 0, down = 0;
+    if (vr)
+    {
+        float3 towardLabel = anchor - observer.xyz;
+        float distanceToLabel = length(towardLabel);
+        if (distanceToLabel < 0.001) return;
+        float3 worldRight, worldUp;
+        AreaLabelAxes(towardLabel / distanceToLabel, worldRight, worldUp);
+        float verticalFocalScale = abs(UNITY_MATRIX_P[1][1]);
+        #if defined(USING_STEREO_MATRICES)
+            verticalFocalScale = abs((unity_StereoMatrixP[0][1][1] + unity_StereoMatrixP[1][1][1]) * 0.5);
+        #endif
+        // Match the original angular scale with one world-space quad shared by both eyes.
+        float metersPerPixel = 2 * distanceToLabel / (dimensions.y * verticalFocalScale);
+        right = mul((float3x3)UNITY_MATRIX_V, worldRight * metersPerPixel);
+        down = mul((float3x3)UNITY_MATRIX_V, -worldUp * metersPerPixel);
+    }
     float4 focus = AreaState(0);
     float opening = (int)focus.x == role ? smoothstep(0, 1, focus.y) : 0;
     int columns = isPoint ? 2 : (isEdge ? 5 : 6);
     float2 titleSize = float2(columns * 10 + 14, TitleHeight) * scale;
-    float2 top = center - titleSize * 0.5;
+    float2 top = -titleSize * 0.5;
     float4 values = 0;
     if (isPoint) values.xyz = AreaData(9).xyz + position;
     if (isEdge)
@@ -214,10 +260,10 @@ void AreaGeom(triangle AreaCarrier input[3], inout TriangleStream<AreaPixel> str
     {
         int rows = AreaLabelRows(role, role == AREA_FACE_LABEL ? (int)values.w : 0);
         float2 size = float2(BodyWidth, rows * BodyCell.y + 10) * scale;
-        AreaQuad(stream, float2(center.x - size.x * 0.5, top.y + titleSize.y),
-            float2(size.x, size.y * opening), dimensions, 100 + role, values, float2(1, opening));
+        AreaLabelQuad(stream, float2(-size.x * 0.5, top.y + titleSize.y),
+            float2(size.x, size.y * opening), dimensions, 100 + role, values, float2(1, opening), vr, view, right, down);
     }
-    AreaQuad(stream, top, titleSize, dimensions, role, float4(count, 0, 0, 0), 1);
+    AreaLabelQuad(stream, top, titleSize, dimensions, role, float4(count, 0, 0, 0), 1, vr, view, right, down);
     #endif
 #endif
 }
