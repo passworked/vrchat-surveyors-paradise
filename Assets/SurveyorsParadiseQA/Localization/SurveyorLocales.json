@@ -1,0 +1,53 @@
+{
+  "labelRows": [
+    { "id": "GRID", "columns": 8 },
+    { "id": "FACING", "columns": 8 },
+    { "id": "VIEW", "columns": 8 },
+    { "id": "SPEED", "columns": 8 },
+    { "id": "FRAME", "columns": 8 },
+    { "id": "SESSION", "columns": 8 },
+    { "id": "YAW", "columns": 4 },
+    { "id": "PITCH", "columns": 9 },
+    { "id": "HORIZONTAL", "columns": 11 },
+    { "id": "SLOPE", "columns": 11 },
+    { "id": "HEIGHT_DIFF", "columns": 11 },
+    { "id": "AZIMUTH", "columns": 11 },
+    { "id": "ELEVATION", "columns": 11 },
+    { "id": "TO_A", "columns": 11 },
+    { "id": "TO_B", "columns": 11 },
+    { "id": "LIVE", "columns": 4, "center": true },
+    { "id": "AREA_TITLE", "columns": 6, "center": true },
+    { "id": "AREA", "columns": 10 },
+    { "id": "PERIMETER", "columns": 10 },
+    { "id": "POINTS", "columns": 10 },
+    { "id": "REGIONS", "columns": 10 },
+    { "id": "TOTAL_AREA", "columns": 10 },
+    { "id": "NEED_POINTS", "columns": 18, "center": true },
+    { "id": "DUPLICATE", "columns": 18, "center": true },
+    { "id": "OVERLAP", "columns": 18, "center": true },
+    { "id": "DEGENERATE", "columns": 18, "center": true },
+    { "id": "POINT_LIMIT", "columns": 18, "center": true }
+  ],
+  "locales": [
+    {
+      "tag": "zh-Hans",
+      "menu": ["测绘", "HUD", "显示 HUD", "HUD 位置", "A/B 两点", "A", "B", "面积", "记录点", "撤销末点", "闭合", "继续采点", "清空"],
+      "labels": ["网格", "朝向", "视角", "速度", "帧耗时", "会话时长", "偏航", " / 俯仰", "平距", "斜距", "高差", "方位角", "仰角", "朝向 A", "朝向 B", "实时", "测区 1", "面积", "周长", "点数", "分区数", "总面积", "至少需要 3 个点", "采点重合", "边线重叠", "轮廓退化", "最多 8 个点"]
+    },
+    {
+      "tag": "ja",
+      "menu": ["測量", "HUD", "HUDを表示", "HUD位置", "A/B 2点", "A", "B", "面積", "点を記録", "1点戻す", "閉じる", "測点の記録を再開", "クリア"],
+      "labels": ["グリッド", "方角", "視点角度", "速度", "フレーム", "経過時間", "ヨー", " / ピッチ", "水平距離", "斜距離", "高低差", "方位角", "仰角", "A への方位", "B への方位", "現在", "区画 1", "面積", "周長", "測点数", "区画数", "総面積", "3 点以上必要", "測点が重複", "辺が重複", "面積を計算できません", "上限は 8 点"]
+    },
+    {
+      "tag": "en",
+      "menu": ["Survey", "HUD", "Show HUD", "HUD Position", "A/B Points", "A", "B", "Area", "Record Point", "Undo Last", "Close Polygon", "Resume Recording", "Clear"],
+      "labels": []
+    },
+    {
+      "tag": "ko",
+      "menu": ["측량", "HUD", "HUD 표시", "HUD 위치", "A/B 두 점", "A", "B", "면적", "점 기록", "마지막 점 취소", "다각형 닫기", "기록 계속", "초기화"],
+      "labels": ["격자", "방향", "시야각", "속도", "프레임", "경과 시간", "방위", " / 피치", "수평거리", "경사거리", "고저차", "방위각", "고도각", "A 방향", "B 방향", "현재", "구역 1", "면적", "둘레", "측점 수", "구역 수", "총면적", "점이 3개 이상 필요", "측점 중복", "변 중첩", "면적 계산 불가", "최대 8점"]
+    }
+  ]
+}
